@@ -1,184 +1,179 @@
-local currencyLines = {}
-local _, playerClass = UnitClass("player")
-local classColor = RAID_CLASS_COLORS[playerClass]
+local Module = {
+	name = "Bags",
+	tooltip = SteakInfo.tooltip,
+	events = {
+		"PLAYER_ENTERING_WORLD",
+		"BAG_UPDATE",
+		"BAG_UPDATE_DELAYED"
+	},
+	Init = function(self)
+		self.playerClass = select(2, UnitClass("player"))
+		self.classColor = RAID_CLASS_COLORS[self.playerClass]
+		self.faction = UnitFactionGroup("player")
 
-local SteakInfoCurrencyFrame = CreateFrame("Frame", "SteakInfoCurrencyFrame", UIParent)
-SteakInfoCurrencyFrame:SetBackdrop( { bgFile = SteakInfoFrame.bgFile, edgeFile = SteakInfoFrame.edgeFile, edgeSize = 1, insets = { left = 0, right = 0, top = 0, bottom = 0 } } )
-SteakInfoCurrencyFrame:SetBackdropColor(0, 0, 0, 0.9)
-SteakInfoCurrencyFrame:SetBackdropBorderColor(classColor.r, classColor.g, classColor.b, 1)
-SteakInfoCurrencyFrame:SetClampedToScreen(true)
-SteakInfoCurrencyFrame:SetFrameStrata("TOOLTIP")
-SteakInfoCurrencyFrame:Hide()
+		self.currencyFrame = CreateFrame("Frame", nil, UIParent)
+		self.currencyFrame:SetBackdrop( { bgFile = SteakInfo.bgFile, edgeFile = SteakInfo.edgeFile, edgeSize = 1, insets = { left = 0, right = 0, top = 0, bottom = 0 } } )
+		self.currencyFrame:SetBackdropColor(0, 0, 0, 0.9)
+		self.currencyFrame:SetBackdropBorderColor(self.classColor.r, self.classColor.g, self.classColor.b, 1)
+		self.currencyFrame:SetClampedToScreen(true)
+		self.currencyFrame:SetFrameStrata("TOOLTIP")
+		self.currencyFrame:Hide()
+	end,
+	FormatNumber = function(self, n)
+		if not n then return "0" end
 
-local function FormatNumber(n)
-	if not n then return "0" end
+		local left, num, right = n:match('^[^%d]*%d)(%d*)(.-)$')
 
-	local left, num, right = string.match(n, '^([^%d]*%d)(%d*)(.-)$')
+		return left .. (num:reverse():gsub('(%d%d%d)', '%1,'):reverse()) .. right
+	end,
+	BuildList = function(self)
+		local list = {}
+		local size = GetCurrencyListSize()
 
-	return left .. (num:reverse():gsub('(%d%d%d)', '%1,'):reverse()) .. right
-end
+		if size == 0 then return list end
 
-local function BuildCurrencyList()
-	local list = {}
-	local size = GetCurrencyListSize()
+		local collapsed = {}
 
-	if size == 0 then return list end
+		for i=1, size do
+			local name, isHeader, isExpanded = GetCurrencyListInfo(i)
 
-	local collapsed = {}
-
-	for i = 1, size do
-		local name, isHeader, isExpanded = GetCurrencyListInfo(i)
-
-		if isHeader and not isExpanded then
-			collapsed[i] = true
-			ExpandCurrencyList(i, 1)
-		end
-	end
-
-	local faction = UnitFactionGroup("player")
-
-	for i = 1, GetCurrencyListSize() do
-		local name, isHeader, isExpanded, isUnused, isWatched, count, _, icon = GetCurrencyListInfo(i)
-
-		if name == "Conquest" then
-			icon = ("Interface\\PVPFrame\\PVPCurrency-%s-%s"):format(name, faction)
-		end
-
-		if not isHeader and name and count then
-			list[#list+1] = {
-				name = name,
-				count = count,
-				icon = icon or "Interface\\Icons\\INV_Misc_QuestionMark",
-			}
-		end
-	end
-
-	for i = 1, GetCurrencyListSize() do
-		if collapsed[i] then
-			ExpandCurrencyList(i, 0)
-		end
-	end
-
-	return list
-end
-
-local function ShowCurrencyPopup(anchorFrame)
-	local list = BuildCurrencyList()
-
-	if #list == 0 then
-		SteakInfoCurrencyFrame:Hide()
-		return
-	end
-
-	for _, line in ipairs(currencyLines) do line:Hide() end
-
-	local y = -6
-	local maxName = 0
-	local maxValue = 0
-
-	local temp = UIParent:CreateFontString(nil, "OVERLAY")
-	temp:SetFont(SteakInfoFrame.fontFile, 12, "OUTLINE")
-
-	for _, data in ipairs(list) do
-		temp:SetText(data.name)
-		maxName = math.max(maxName, temp:GetStringWidth())
-
-		temp:SetText(FormatNumber(data.count))
-		maxValue = math.max(maxValue, temp:GetStringWidth())
-	end
-
-	maxName = maxName + 10
-	maxValue = maxValue + 10
-
-	local index = 1
-
-	for _, data in ipairs(list) do
-		local line = currencyLines[index]
-
-		if not line then
-			line = CreateFrame("Frame", nil, SteakInfoCurrencyFrame)
-
-			line.icon = line:CreateTexture(nil, "ARTWORK")
-			line.icon:SetSize(14, 14)
-			line.icon:SetPoint("LEFT", line, "LEFT", 4, 0)
-
-			line.name = line:CreateFontString(nil, "OVERLAY")
-			line.name:SetFont(SteakInfoFrame.fontFile, 12, "OUTLINE")
-			line.name:SetJustifyH("LEFT")
-
-			line.value = line:CreateFontString(nil, "OVERLAY")
-			line.value:SetFont(SteakInfoFrame.fontFile, 12, "OUTLINE")
-			line.value:SetJustifyH("RIGHT")
-
-			currencyLines[index] = line
+			if isHeader and not isExpanded then
+				collapsed[i] = true
+				ExpandCurrencyList(i, 1)
+			end
 		end
 
-		line.icon:SetTexture(data.icon)
-		line.name:SetText(data.name)
-		line.value:SetText(FormatNumber(data.count))
+		for i=1, GetCurrencyListSize() do
+			local name, isHeader, isExpanded, isUnused, isWatched, count, _, icon = GetCurrencyListInfo(i)
 
-		line:SetPoint("TOPLEFT", SteakInfoCurrencyFrame, "TOPLEFT", 4, y)
-		line:SetSize(maxName + maxValue + 40, 16)
+			if name == "Conquest" then
+				icon = ("Interface\\PVPFrame\\PVPCurrency-%s-%s"):format(name, faction)
+			end
 
-		line.name:SetPoint("LEFT", line.icon, "RIGHT", 6, 0)
-		line.name:SetWidth(maxName)
-
-		line.value:SetPoint("LEFT", line.name, "RIGHT", 10, 0)
-		line.value:SetWidth(maxValue)
-
-		line:Show()
-
-		y = y - 18
-		index = index + 1
-	end
-
-	local height = math.abs(y) + 6
-	local width = maxName + maxValue + 40
-
-	SteakInfoCurrencyFrame:SetSize(width, height)
-	SteakInfoCurrencyFrame:ClearAllPoints()
-	SteakInfoCurrencyFrame:SetPoint("BOTTOM", anchorFrame, "TOP", 0, 4)
-	SteakInfoCurrencyFrame:Show()
-end
-
-local function GetBagSpace()
-	local free, total = 0, 0
-
-	for bag = 0, 4 do
-		local slots = GetContainerNumSlots(bag)
-		if slots and slots > 0 then
-			total = total + slots
-			free = free + GetContainerNumFreeSlots(bag)
+			if not isHeader and name and count then
+				list[#list+1] = {
+					name = name,
+					count = count,
+					icon = icon or "Interface\\Icons\\INV_Misc_QuestionMark",
+				}
+			end
 		end
-	end
 
-	return free, total
-end
+		for i = 1, GetCurrencyListSize() do
+			if collapsed[i] then
+				ExpandCurrencyList(i, 0)
+			end
+		end
 
-local function FormatBagString(free, total)
-	return ("|T%s:16:16:0:0|t %d / %d"):format("Interface\\Buttons\\Button-Backpack-Up", free, total)
-end
+		return list
+	end,
+	OnEnter = function(self)
+		local list = self:BuildList()
 
-local function UpdateBags(self)
-	local free, total = GetBagSpace()
+		if #list == 0 then
+			self.currencyFrame:Hide()
+			return
+		end
 
-	self:SetText(FormatBagString(free, total))
-end
+		for _, line in ipairs(self.currencyLines) do line:Hide() end
 
-local function OnLeave(self)
-	SteakInfoCurrencyFrame:Hide()
-end
+		local y = -6
+		local maxName = 0
+		local maxValue = 0
 
-local events = {
-	PLAYER_ENTERING_WORLD = UpdateBags,
-	BAG_UPDATE = UpdateBags,
-	BAG_UPDATE_DELAYED = UpdateBags
+		for _, data in ipairs(list) do
+			maxName = math.max(maxName, self:GetStringWidth(data.name, 12))
+			maxValue = math.max(maxValue, self:GetStringWidth(data.count, 12))
+		end
+
+		maxName = maxName + 10
+		maxValue = maxValue + 10
+
+		local index = 1
+
+		for _, data in ipairs(list) do
+			local line = self.currencyLines[index]
+
+			if not line then
+				line = CreateFrame("Frame", nil, self.currencyFrame)
+
+				line.icon = line:CreateTexture(nil, "ARTWORK")
+				line.icon:SetSize(14, 14)
+				line.icon:SetPoint("LEFT", line, "LEFT", 4, 0)
+
+				line.name = line:CreateFontString(nil, "OVERLAY")
+				line.name:SetFont(SteakInfo.fontFile, 12, "OUTLINE")
+				line.name:SetJustifyH("LEFT")
+
+				line.value = line:CreateFontString(nil, "OVERLAY")
+				line.value:SetFont(SteakInfo.fontFile, 12, "OUTLINE")
+				line.value:SetJustifyH("RIGHT")
+
+				self.currencyLines[index] = line
+			end
+
+			line.icon:SetTexture(data.icon)
+			line.name:SetText(data.name)
+			line.value:SetText(self:FormatNumber(data.count))
+
+			line:SetPoint("TOPLEFT", self.currencyFrame, "TOPLEFT", 4, y)
+			line:SetSize(maxName + maxValue + 40, 16)
+
+			line.name:SetPoint("LEFT", line.icon, "RIGHT", 6, 0)
+			line.name:SetWidth(maxName)
+
+			line.value:SetPoint("LEFT", line.name, "RIGHT", 10, 0)
+			line.value:SetWidth(maxValue)
+
+			line:Show()
+
+			y = y - 18
+			index = index + 1
+		end
+
+		local height = math.abs(y) + 6
+		local width = maxName + maxValue + 40
+
+		self.currencyFrame:SetSize(width, height)
+		self.currencyFrame:ClearAllPoints()
+		self.currencyFrame:SetPoint("BOTTOM", self.frame, "TOP", 0, 4)
+		self.currencyFrame:Show()
+	end,
+	OnLeave = function(self)
+		self.currencyFrame:Hide()
+	end,
+	GetStringWidth = function(self, text, size)
+		local tempString = tempString or UIParent:CreateFontString(nil, "OVERLAY")
+		tempString:SetFont(SteakInfo.fontFile, size or 12, "OUTLINE")
+
+		tempString:SetText(text)
+
+		return tempString:GetStringWidth()
+	end,
+	GetBagSpace = function(self)
+		local free, total = 0, 0
+
+		for bag = 0, 4 do
+			local slots = GetContainerNumSlots(bag)
+			if slots and slots > 0 then
+				total = total + slots
+				free = free + GetContainerNumFreeSlots(bag)
+			end
+		end
+
+		return free, total
+	end,
+	FormatBagString = function(free, total)
+		return ("|T%s:16:16:0:0|t %d / %d"):format("Interface\\Buttons\\Button-Backpack-Up", free, total)
+	end,
+	Update = function(self)
+		local free, total = self:GetBagSpace()
+
+		self:SetText(self:FormatBagString(free, total))
+	end,
+	OnClick = function(self)
+		OpenAllBags()
+	end,
 }
 
-local scripts = {
-	OnClick = OpenAllBags,
-	OnEnter = ShowCurrencyPopup,
-	OnLeave = OnLeave
-}
-
-SteakInfo_AddModule(events, scripts, "Bags")
+SteakInfo:RegisterModule(Module)

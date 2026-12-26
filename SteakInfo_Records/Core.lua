@@ -25,7 +25,7 @@ end
 
 local function IsDomination()
 	for i=1,40 do
-		if UnitAura("player", i) == "Domination" then return true end
+		if UnitAura("player", i) == "Domination's Supremacy" then return true end
 	end
 
 	return false

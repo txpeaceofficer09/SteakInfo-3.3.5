@@ -1,86 +1,80 @@
-local function FormatMemory(kb)
-	if kb >= 1024 then
-		return string.format("%.2f MB", kb / 1024)
-	else
-		return string.format("%.2f KB", kb)
-	end
-end
+local Module = {
+	name = "Memory",
+	tooltip = SteakInfo.tooltip,
+	events = {
+		"PLAYER_ENTERING_WORLD"
+	},
+	FormatMemory = function(self, kb)
+		if kb >= 1024 then
+			return ("%.2f MB"):format(kb / 1024)
+		else
+			return ("%.2f KB"):format(kb)
+		end
+	end,
+	OnEnter = function(self)
+		if UnitAffectingCombat("player") then return end
 
-local function BuildTooltip(self)
-	if UnitAffectingCombat("player") then return end
+		self.tooltip:ClearLines()
+		self.tooltip:SetOwner(self.frame, "ANCHOR_TOPLEFT")
 
-	SteakInfoTooltip:ClearLines()
-	SteakInfoTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
+		self.tooltip:AddLine("AddOn Memory Usage:")
+		self.tooltip:AddLine(" ")
 
-	SteakInfoTooltip:AddLine("AddOn Memory Usage:")
-	SteakInfoTooltip:AddLine(" ")
+		UpdateAddOnMemoryUsage()
 
-	UpdateAddOnMemoryUsage()
+		local list = {}
 
-	local list = {}
+		for i=1, GetNumAddOns() do
+			local name, title, notes, enabled = GetAddOnInfo(i)
 
-	for i = 1, GetNumAddOns() do
-		local name, title, notes, enabled = GetAddOnInfo(i)
+			if enabled then
+				local mem = GetAddOnMemoryUsage(i)
 
-		if enabled then
-			local mem = GetAddOnMemoryUsage(i)
-
-			if mem and mem > 0 then
-				table.insert(list, { title = title or name, memory = mem })
+				if mem and mem > 0 then table.insert(list, { title = title or name, memory = mem }) end
 			end
 		end
-	end
 
-	table.sort(list, function(a, b) return a.memory > b.memory end)
+		table.sort(list, function(a, b) return a.memory > b.memory end)
 
-	for i, v in ipairs(list) do
-		SteakInfoTooltip:AddDoubleLine(("%d. %s"):format(i, v.title), FormatMemory(v.memory))
-	end
+		for i, v in ipairs(list) do
+			self.tooltip:AddDoubleLine(("%d. %s"):format(i, v.title), FormatMemory(v.memory))
+		end
 
-	SteakInfoTooltip:Show()
-end
+		self.tooltip:Show()
+	end,
+	OnEnter = function(self)
 
-local function OnLeave(self)
-	SteakInfoTooltip:Hide()
-	SteakInfoTooltip:ClearLines()
-end
+	end,
+	OnLeave = function(self)
+		self.tooltip:Hide()
+		self.tooltip:ClearLines()
+	end,
+	OnUpdate = function(self, elapsed)
+		self.timer = (self.timer or 0) + elapsed
+		if self.timer < 5 then return end
+		self.timer = 0
 
-local function OnUpdate(self, elapsed)
-	self.timer = (self.timer or 0) + elapsed
-	if self.timer < 5 then return end
-	self.timer = 0
+		UpdateAddOnMemoryUsage()
 
-	UpdateAddOnMemoryUsage()
+		local total = 0
 
-	local total = 0
+		for i=1, GetNumAddOns() do
+			total = total + GetAddOnMemoryUsage(i)
+		end
 
-	for i = 1, GetNumAddOns() do
-		total = total + GetAddOnMemoryUsage(i)
-	end
+		self:SetText("Memory: " .. self:FormatMemory(total))
+	end,
+	PLAYER_ENTERING_WORLD = function(self)
+		UpdateAddOnMemoryUsage()
 
-	self:SetText("Memory: " .. FormatMemory(total))
-end
+		local total = 0
 
-local function OnPlayerEnteringWorld(self)
-	UpdateAddOnMemoryUsage()
+		for i=1, GetNumAddOns() do
+			total = total + GetAddOnMemoryUsage(i)
+		end
 
-	local total = 0
-
-	for i = 1, GetNumAddOns() do
-		total = total + GetAddOnMemoryUsage(i)
-	end
-
-	self:SetText("Memory: " .. FormatMemory(total))
-end
-
-local events = {
-	PLAYER_ENTERING_WORLD = OnPlayerEnteringWorld
+		self:SetText("Memory: " .. self:FormatMemory(total))
+	end,
 }
 
-local scripts = {
-	OnEnter  = BuildTooltip,
-	OnLeave  = OnLeave,
-	OnUpdate = OnUpdate
-}
-
-SteakInfo_AddModule(events, scripts, "Memory")
+SteakInfo:RegisterModule(Module)

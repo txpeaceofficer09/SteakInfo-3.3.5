@@ -1,97 +1,91 @@
-local slots = {
-	[1]  = "Head",
-	[2]  = "Neck",
-	[3]  = "Shoulder",
-	[5]  = "Chest",
-	[6]  = "Waist",
-	[7]  = "Legs",
-	[8]  = "Feet",
-	[9]  = "Wrist",
-	[10] = "Hands",
-	[16] = "Main Hand",
-	[17] = "Off Hand",
-	[18] = "Ranged",
-}
+local Module = {
+	name = "Durability",
+	tooltip = SteakInfo.tooltip,
+	slots = {
+		[1]  = "Head",
+		[2]  = "Neck",
+		[3]  = "Shoulder",
+		[5]  = "Chest",
+		[6]  = "Waist",
+		[7]  = "Legs",
+		[8]  = "Feet",
+		[9]  = "Wrist",
+		[10] = "Hands",
+		[16] = "Main Hand",
+		[17] = "Off Hand",
+		[18] = "Ranged"
+	},
+	events = {
+		"UPDATE_INVENTORY_DURABILITY",
+		"PLAYER_ENTERING_WORLD"
+	},
+	GetDurabilityData = function(self)
+		local totalCur, totalMax = 0, 0
+		local perSlot = {}
 
-local function GetDurabilityData()
-	local totalCur, totalMax = 0, 0
-	local perSlot = {}
+		for slotID, slotName in pairs(slots) do
+			local cur, max = GetInventoryItemDurability(slotID)
 
-	for slotID, slotName in pairs(slots) do
-		local cur, max = GetInventoryItemDurability(slotID)
+			if cur and max then
+				totalCur = totalCur + cur
+				totalMax = totalMax + max
 
-		if cur and max then
-			totalCur = totalCur + cur
-			totalMax = totalMax + max
-
-			perSlot[#perSlot+1] = {
-				name = slotName,
-				cur = cur,
-				max = max,
-				pct = (cur / max) * 100
-			}
+				perSlot[#perSlot+1] = {
+					name = slotName,
+					cur = cur,
+					max = max,
+					pct = (cur / max) * 100
+				}
+			end
 		end
-	end
 
-	local pct = totalMax > 0 and (totalCur / totalMax) * 100 or 100
+		local pct = totalMax > 0 and (totalCur / totalMax) * 100 or 100
 
-	return pct, perSlot
-end
+		return pct, perSlot
+	end,
+	OnEnter = function(self)
+		local pct, perSlot = GetDurabilityData()
 
-local function OnEnter(self)
-	local pct, perSlot = GetDurabilityData()
+		self.tooltip:SetOwner(self, "ANCHOR_NONE")
+		self.tooltip:ClearAllPoints()
+		self.tooltip:SetPoint("BOTTOM", self, "TOP", 0, 4)
 
-	SteakInfoTooltip:SetOwner(self, "ANCHOR_NONE")
-	SteakInfoTooltip:ClearAllPoints()
-	SteakInfoTooltip:SetPoint("BOTTOM", self, "TOP", 0, 4)
+		self.tooltip:ClearLines()
+		self.tooltip:AddLine("Durability")
 
-	SteakInfoTooltip:ClearLines()
-	SteakInfoTooltip:AddLine("Durability")
+		for _, data in ipairs(perSlot) do
+			local colorStr
 
-	for _, data in ipairs(perSlot) do
+			if data.pct > 70 then
+				colorStr = "|cff00ff00%.0f%%|r"
+			elseif pct > 40 then
+				colorStr = "|cffffff00%.0f%%|r"
+			else
+				colorStr = "|cffff0000%.0f%%|r"
+			end
+
+			self.tooltip:AddDoubleLine(data.name, colorStr:format(data.pct))
+		end
+
+		self.tooltip:Show()
+	end,
+	OnLeave = function(self)
+		self.tooltip:Hide()
+	end,
+	Update = function(self)
+		local pct, perSlot = self:GetDurabilityData()
 		local colorStr
 
-		if data.pct > 70 then
-			colorStr = "|cff00ff00%.0f%%|r"
+		if pct > 70 then
+			colorStr = "Durability: |cff00ff00%.0f%%|r"
 		elseif pct > 40 then
-			colorStr = "|cffffff00%.0f%%|r"
+			colorStr = "Durability: |cffffff00%.0f%%|r"
 		else
-			colorStr = "|cffff0000%.0f%%|r"
+			colorStr = "Durability: |cffff0000%.0f%%|r"
 		end
 
-		SteakInfoTooltip:AddDoubleLine(data.name, colorStr:format(data.pct))
-	end
-
-	SteakInfoTooltip:Show()
-end
-
-local function OnLeave(self)
-	SteakInfoTooltip:Hide()
-end
-
-local function UpdateDurability(self)
-	local pct, perSlot = GetDurabilityData()
-	local colorStr
-
-	if pct > 70 then
-		colorStr = "Durability: |cff00ff00%.0f%%|r"
-	elseif pct > 40 then
-		colorStr = "Durability: |cffffff00%.0f%%|r"
-	else
-		colorStr = "Durability: |cffff0000%.0f%%|r"
-	end
-
-	self:SetText(colorStr:format(pct))
-end
-
-local events = {
-	UPDATE_INVENTORY_DURABILITY = UpdateDurability,
-	PLAYER_ENTERING_WORLD = UpdateDurability
+		self:SetText(colorStr:format(pct))
+	end,
 }
 
-local scripts = {
-	OnEnter = OnEnter,
-	OnLeave = OnLeave
-}
-
-SteakInfo_AddModule(events, scripts, "Durability")
+SteakInfo:RegisterModule(Module)
