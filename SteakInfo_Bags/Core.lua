@@ -6,6 +6,7 @@ local Module = {
 		"BAG_UPDATE",
 		"BAG_UPDATE_DELAYED"
 	},
+	currencyLines = {},
 	Init = function(self)
 		self.playerClass = select(2, UnitClass("player"))
 		self.classColor = RAID_CLASS_COLORS[self.playerClass]
@@ -163,7 +164,7 @@ local Module = {
 
 		return free, total
 	end,
-	FormatBagString = function(free, total)
+	FormatBagString = function(self, free, total)
 		return ("|T%s:16:16:0:0|t %d / %d"):format("Interface\\Buttons\\Button-Backpack-Up", free, total)
 	end,
 	Update = function(self)
@@ -174,6 +175,15 @@ local Module = {
 	OnClick = function(self)
 		OpenAllBags()
 	end,
+	PLAYER_ENTERING_WORLD = function(self)
+		self:Update()
+	end,
+	BAG_UPDATE = function(self)
+		self:Update()
+	end,
+	BAG_UPDATE_DELAYED = function(self)
+		self:Update()
+	end
 }
 
 SteakInfo:RegisterModule(Module)

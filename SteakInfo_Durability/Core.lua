@@ -23,7 +23,7 @@ local Module = {
 		local totalCur, totalMax = 0, 0
 		local perSlot = {}
 
-		for slotID, slotName in pairs(slots) do
+		for slotID, slotName in pairs(self.slots) do
 			local cur, max = GetInventoryItemDurability(slotID)
 
 			if cur and max then
@@ -44,11 +44,11 @@ local Module = {
 		return pct, perSlot
 	end,
 	OnEnter = function(self)
-		local pct, perSlot = GetDurabilityData()
+		local pct, perSlot = self:GetDurabilityData()
 
-		self.tooltip:SetOwner(self, "ANCHOR_NONE")
+		self.tooltip:SetOwner(self.frame, "ANCHOR_NONE")
 		self.tooltip:ClearAllPoints()
-		self.tooltip:SetPoint("BOTTOM", self, "TOP", 0, 4)
+		self.tooltip:SetPoint("BOTTOM", self.frame, "TOP", 0, 4)
 
 		self.tooltip:ClearLines()
 		self.tooltip:AddLine("Durability")
@@ -58,7 +58,7 @@ local Module = {
 
 			if data.pct > 70 then
 				colorStr = "|cff00ff00%.0f%%|r"
-			elseif pct > 40 then
+			elseif data.pct > 40 then
 				colorStr = "|cffffff00%.0f%%|r"
 			else
 				colorStr = "|cffff0000%.0f%%|r"
@@ -86,6 +86,12 @@ local Module = {
 
 		self:SetText(colorStr:format(pct))
 	end,
+	PLAYER_ENTERING_WORLD = function(self)
+		self:Update()
+	end,
+	UPDATE_INVENTORY_DURABILITY = function(self)
+		self:Update()
+	end
 }
 
 SteakInfo:RegisterModule(Module)

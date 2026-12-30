@@ -37,13 +37,10 @@ local Module = {
 		table.sort(list, function(a, b) return a.memory > b.memory end)
 
 		for i, v in ipairs(list) do
-			self.tooltip:AddDoubleLine(("%d. %s"):format(i, v.title), FormatMemory(v.memory))
+			self.tooltip:AddDoubleLine(("%d. %s"):format(i, v.title), self:FormatMemory(v.memory))
 		end
 
 		self.tooltip:Show()
-	end,
-	OnEnter = function(self)
-
 	end,
 	OnLeave = function(self)
 		self.tooltip:Hide()
